@@ -1,4 +1,4 @@
-!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -7,39 +7,83 @@
   <style>
     :root {
       --bg: #070812;
-      --panel: rgba(14, 18, 36, 0.82);
+      --panel: rgba(14, 18, 36, 0.85);
       --cyan: #00f5ff;
       --magenta: #ff2a85;
-      --red: #ff3b30;
       --gold: #ffd43b;
       --text: #eef4ff;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
     html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
+      width: 100%; height: 100%; overflow: hidden;
       background: radial-gradient(circle at 50% 35%, #121833 0%, var(--bg) 72%);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       color: var(--text);
       touch-action: none;
     }
-
-    #gameCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
+    #gameCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     .hud {
- 
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 2;
+    }
+    .pill {
+      background: var(--panel); border: 1px solid rgba(0,245,255,0.35);
+      padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px;
+      backdrop-filter: blur(8px);
+    }
+    .overlay {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      background: rgba(7, 8, 18, 0.72); z-index: 3; text-align: center; padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+    h1 { font-size: clamp(32px, 7vw, 56px); letter-spacing: 3px; color: var(--cyan); text-shadow: 0 0 24px rgba(0,245,255,0.5); }
+    p { max-width: 420px; opacity: 0.9; line-height: 1.5; }
+    button {
+      border: 0; border-radius: 12px; padding: 12px 26px; font-size: 16px; font-weight: 800;
+      background: linear-gradient(135deg, var(--cyan), var(--magenta)); color: #070812; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="pill">SCORE: <span id="score">0</span></div>
+    <div class="pill">HP: <span id="hp">3</span></div>
+  </div>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="overlay" id="menu">
+    <h1>SHADOW SLASH</h1>
+    <p>Tap/Click या Space/Arrow keys से दुश्मनों को काटें और combo स्कोर बढ़ाएँ।</p>
+    <button id="startBtn">START GAME</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const hpEl = document.getElementById('hp');
+    const menu = document.getElementById('menu');
+    const startBtn = document.getElementById('startBtn');
+
+    let w, h, running = false, score = 0, hp = 3, spawnTimer = 0;
+    const player = { x: 0, y: 0, r: 18 };
+    const enemies = [];
+    const slashes = [];
+
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+      player.x = w * 0.5;
+      player.y = h * 0.78;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function slashAt(tx, ty) {
+      if (!running) return;
+      const angle = Math.atan2(ty - player.y, tx - player.x);
+      player.x += Math.cos(angle) * 28;
+      player.y += Math.sin(angle) * 28;
+      player.x = Math.max(30, Math.min(w - 30, player.x));
