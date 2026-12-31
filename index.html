@@ -5,45 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>SHADOW SLASH</title>
   <style>
-    :root {
-      --bg: #070812;
-      --panel: rgba(14, 18, 36, 0.85);
-      --cyan: #00f5ff;
-      --magenta: #ff2a85;
-      --gold: #ffd43b;
-      --text: #eef4ff;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
-    html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      background: radial-gradient(circle at 50% 35%, #121833 0%, var(--bg) 72%);
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      color: var(--text);
-      touch-action: none;
-    }
-    #gameCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-    .hud {
-      position: fixed; top: 14px; left: 14px; right: 14px;
-      display: flex; justify-content: space-between; align-items: center;
-      pointer-events: none; z-index: 2;
-    }
-    .pill {
-      background: var(--panel); border: 1px solid rgba(0,245,255,0.35);
-      padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px;
-      backdrop-filter: blur(8px);
-    }
-    .overlay {
-      position: fixed; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 14px;
-      background: rgba(7, 8, 18, 0.72); z-index: 3; text-align: center; padding: 20px;
-    }
-    .overlay.hidden { display: none; }
-    h1 { font-size: clamp(32px, 7vw, 56px); letter-spacing: 3px; color: var(--cyan); text-shadow: 0 0 24px rgba(0,245,255,0.5); }
-    p { max-width: 420px; opacity: 0.9; line-height: 1.5; }
-    button {
-      border: 0; border-radius: 12px; padding: 12px 26px; font-size: 16px; font-weight: 800;
-      background: linear-gradient(135deg, var(--cyan), var(--magenta)); color: #070812; cursor: pointer;
-    }
+    :root { --bg:#070812; --panel:rgba(14,18,36,.85); --cyan:#00f5ff; --magenta:#ff2a85; --text:#eef4ff; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; user-select:none; }
+    html,body { width:100%; height:100%; overflow:hidden; background:radial-gradient(circle at 50% 35%,#121833 0%,var(--bg) 72%); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--text); touch-action:none; }
+    #gameCanvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+    .hud { position:fixed; top:14px; left:14px; right:14px; display:flex; justify-content:space-between; pointer-events:none; z-index:2; }
+    .pill { background:var(--panel); border:1px solid rgba(0,245,255,.35); padding:8px 14px; border-radius:999px; font-weight:700; font-size:14px; }
+    .overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:rgba(7,8,18,.72); z-index:5; text-align:center; padding:20px; }
+    .overlay.hidden { display:none; }
+    h1 { font-size:clamp(32px,7vw,56px); letter-spacing:3px; color:var(--cyan); }
+    p { max-width:420px; opacity:.9; line-height:1.5; }
+    #startBtn { border:0; border-radius:12px; padding:14px 28px; font-size:16px; font-weight:800; background:linear-gradient(135deg,var(--cyan),var(--magenta)); color:#070812; cursor:pointer; touch-action:manipulation; }
   </style>
 </head>
 <body>
@@ -52,13 +24,11 @@
     <div class="pill">HP: <span id="hp">3</span></div>
   </div>
   <canvas id="gameCanvas"></canvas>
-
   <div class="overlay" id="menu">
     <h1>SHADOW SLASH</h1>
-    <p>Tap/Click या Space/Arrow keys से दुश्मनों को काटें और combo स्कोर बढ़ाएँ।</p>
-    <button id="startBtn">START GAME</button>
+    <p>Tap/Click या Space/Arrow keys से दुश्मनों को काटें और स्कोर बढ़ाएँ।</p>
+    <button type="button" id="startBtn">START GAME</button>
   </div>
-
   <script>
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -66,24 +36,62 @@
     const hpEl = document.getElementById('hp');
     const menu = document.getElementById('menu');
     const startBtn = document.getElementById('startBtn');
-
-    let w, h, running = false, score = 0, hp = 3, spawnTimer = 0;
-    const player = { x: 0, y: 0, r: 18 };
-    const enemies = [];
-    const slashes = [];
-
-    function resize() {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
-      player.x = w * 0.5;
-      player.y = h * 0.78;
+    let w=0, h=0, running=false, score=0, hp=3, timer=0;
+    const player={x:0,y:0,r:18}, enemies=[], slashes=[];
+    function resize(){ w=canvas.width=innerWidth; h=canvas.height=innerHeight; player.x=w/2; player.y=h*.78; }
+    addEventListener('resize', resize); resize();
+    function startGame(e){
+      if(e){ e.preventDefault(); e.stopPropagation(); }
+      score=0; hp=3; timer=0; enemies.length=0; slashes.length=0;
+      scoreEl.textContent=0; hpEl.textContent=3; resize(); running=true;
+      menu.classList.add('hidden');
     }
-    window.addEventListener('resize', resize);
-    resize();
-
-    function slashAt(tx, ty) {
-      if (!running) return;
-      const angle = Math.atan2(ty - player.y, tx - player.x);
-      player.x += Math.cos(angle) * 28;
-      player.y += Math.sin(angle) * 28;
-      player.x = Math.max(30, Math.min(w - 30, player.x));
+    startBtn.addEventListener('click', startGame);
+    startBtn.addEventListener('touchend', startGame, {passive:false});
+    function slashAt(tx,ty){
+      if(!running) return;
+      const a=Math.atan2(ty-player.y, tx-player.x);
+      player.x=Math.max(30,Math.min(w-30,player.x+Math.cos(a)*28));
+      player.y=Math.max(60,Math.min(h-30,player.y+Math.sin(a)*28));
+      slashes.push({x:player.x,y:player.y,a,life:1});
+      for(let i=enemies.length-1;i>=0;i--){
+        if(Math.hypot(enemies[i].x-player.x,enemies[i].y-player.y)<95){
+          enemies.splice(i,1); score+=10; scoreEl.textContent=score;
+        }
+      }
+    }
+    canvas.addEventListener('pointerdown', e=>slashAt(e.clientX,e.clientY));
+    addEventListener('keydown', e=>{
+      if(!running) return;
+      if(e.key==='ArrowLeft'||e.key==='a') player.x-=40;
+      if(e.key==='ArrowRight'||e.key==='d') player.x+=40;
+      if(e.key==='ArrowUp'||e.key==='w') player.y-=40;
+      if(e.key==='ArrowDown'||e.key==='s') player.y+=40;
+      if(e.key===' ') slashAt(player.x,player.y-70);
+    });
+    function loop(){
+      ctx.clearRect(0,0,w,h);
+      if(running){
+        if(++timer>40){ timer=0; enemies.push({x:30+Math.random()*(w-60),y:-20,r:16,s:2.4+Math.min(4,score/120)}); }
+        for(let i=enemies.length-1;i>=0;i--){
+          const e=enemies[i]; e.y+=e.s;
+          ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fillStyle='#ff2a85'; ctx.fill();
+          if(Math.hypot(e.x-player.x,e.y-player.y)<e.r+player.r){
+            enemies.splice(i,1); hp--; hpEl.textContent=hp;
+            if(hp<=0){ running=false; menu.querySelector('h1').textContent='GAME OVER'; menu.querySelector('p').textContent='Final Score: '+score; startBtn.textContent='PLAY AGAIN'; menu.classList.remove('hidden'); }
+          } else if(e.y>h+30) enemies.splice(i,1);
+        }
+      }
+      for(let i=slashes.length-1;i>=0;i--){
+        const s=slashes[i]; ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(s.a);
+        ctx.strokeStyle='rgba(0,245,255,'+s.life+')'; ctx.lineWidth=5;
+        ctx.beginPath(); ctx.moveTo(-40,0); ctx.lineTo(55,0); ctx.stroke(); ctx.restore();
+        s.life-=.08; if(s.life<=0) slashes.splice(i,1);
+      }
+      ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,Math.PI*2); ctx.fillStyle='#00f5ff'; ctx.fill();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
